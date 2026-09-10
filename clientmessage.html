@@ -20,9 +20,11 @@ body{ font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; backgrou
 .head{ display:flex; align-items:baseline; gap:8px; margin:4px 2px 12px; }
 .head h1{ font-size:17px; font-weight:700; color:var(--navy); margin:0; }
 .head span{ font-size:11.5px; color:var(--muted); }
-.head .pstat{ margin-left:auto; font-size:10.5px; font-weight:700; padding:3px 9px; border-radius:99px; }
+.head .pstat{ margin-left:auto; font-size:10.5px; font-weight:700; padding:3px 9px; border-radius:99px;
+  cursor:pointer; border:none; font-family:inherit; -webkit-tap-highlight-color:transparent; }
+.head .pstat:active{ opacity:.65; }
 .pstat.ok{ background:#e7f7f1; color:var(--accent); }
-.pstat.load{ background:#eef1fb; color:var(--navy); }
+.pstat.load{ background:#eef1fb; color:var(--navy); cursor:default; }
 .pstat.err{ background:#fde8e8; color:#c0392b; }
 
 .card{ background:white; border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; }
@@ -71,7 +73,7 @@ input[type=number]{ -moz-appearance:textfield; }
 <body>
 <div class="wrap">
 
-  <div class="head"><h1>Quote Generator</h1><span>walk-in clients</span><span class="pstat load" id="pstat">Loading prices…</span></div>
+  <div class="head"><h1>Quote Generator</h1><span>walk-in clients</span><button class="pstat load" id="pstat" onclick="refreshPrices()" title="Tap to fetch the latest prices">Loading prices&hellip;</button></div>
 
   <!-- CLIENT QUOTE -->
   <div class="card">
@@ -119,7 +121,7 @@ input[type=number]{ -moz-appearance:textfield; }
         <select id="seafood_meals_when_2"><option value="1">1 meal</option><option value="2">Both meals</option></select></div>
     </div>
 
-    <div class="field"><label>Delivery slots <span style="font-weight:500;color:var(--muted)">— Morning = breakfast/juice only</span></label>
+    <div class="field"><label>Delivery slots <span style="font-weight:500;color:var(--muted)">&mdash; Morning = breakfast/juice only</span></label>
       <div class="tileGrid g3" id="slotTiles">
         <div class="tile" data-slot="morning" style="--ta:#F59E0B;--tint:#FEF3E2;"><span class="ck">&#10003;</span><div class="ic">&#127749;</div><div class="lb">Morning</div></div>
         <div class="tile" data-slot="afternoon" style="--ta:#F97316;--tint:#FFF0E6;"><span class="ck">&#10003;</span><div class="ic">&#9728;</div><div class="lb">Afternoon</div></div>
@@ -140,7 +142,7 @@ input[type=number]{ -moz-appearance:textfield; }
     <button class="btn btnGhost" id="copyBtn">Copy message</button>
     <button class="btn btnGhost" id="printBtn">Print / PDF</button>
   </div>
-  <div class="hint" style="text-align:center">Prices are read live from the sheet. GST on food only, not delivery.</div>
+  <div class="hint" style="text-align:center">Prices are saved on this device. Tap the badge above to fetch new ones. GST on food only, not delivery.</div>
 
 </div>
 <div id="toast" class="toast"></div>
@@ -159,15 +161,81 @@ let selMeals={breakfast:false,lunch:false,dinner:false,snack:false};
 let selSlots={morning:false,afternoon:false,evening:false};
 
 let pricing={}, priceLoaded=false;
-function loadPrices(){
-  setPStat('load','Loading prices…');
-  return fetch(API).then(r=>r.json()).then(d=>{ pricing=d||{}; priceLoaded=true; setPStat('ok','Live prices'); })
-    .catch(()=>{ priceLoaded=false; setPStat('err','Price load failed'); });
+
+/* ===== PRICES =====
+   Prices change about once a year, so they are kept on the device and used
+   straight away - no waiting on the network every time the page opens.
+   Tap the badge in the header to pull fresh ones. */
+const PRICE_KEY='friska_prices_v1';
+
+function savePriceCache(p){
+  try{ localStorage.setItem(PRICE_KEY, JSON.stringify({ p:p, at:Date.now() })); }catch(e){}
 }
+function readPriceCache(){
+  try{
+    const s=JSON.parse(localStorage.getItem(PRICE_KEY)||'null');
+    return (s && s.p && countPrices(s.p)) ? s : null;
+  }catch(e){ return null; }
+}
+/* a valid price table has at least one numeric entry - an empty object or an
+   error payload used to sail through and quote everything at zero */
+function countPrices(d){
+  if(!d || typeof d!=='object' || Array.isArray(d)) return 0;
+  let n=0;
+  for(const k in d){ if(!isNaN(Number(d[k])) && String(d[k]).trim()!=='') n++; }
+  return n;
+}
+function whenTxt(ms){
+  const d=new Date(ms), now=new Date();
+  const sameDay = d.toDateString()===now.toDateString();
+  if(sameDay) return 'today';
+  return d.getDate()+' '+d.toLocaleDateString('en-US',{month:'short'});
+}
+
+function loadPrices(force){
+  if(!force){
+    const c=readPriceCache();
+    if(c){
+      pricing=c.p; priceLoaded=true;
+      setPStat('ok','Prices \u00b7 '+whenTxt(c.at));
+      return Promise.resolve(true);
+    }
+  }
+
+  setPStat('load','Loading prices\u2026');
+  return fetch(API+(API.indexOf('?')>=0?'&':'?')+'t='+Date.now(), { cache:'no-store' })
+    .then(r=>r.json())
+    .then(d=>{
+      if(!countPrices(d)) throw new Error('no prices in response');
+      pricing=d; priceLoaded=true;
+      savePriceCache(d);
+      setPStat('ok','Prices \u00b7 updated today');
+      if(force) toast('Prices updated');
+      return true;
+    })
+    .catch(()=>{
+      const c=readPriceCache();
+      if(c){                       // network failed but we still have good prices
+        pricing=c.p; priceLoaded=true;
+        setPStat('ok','Prices \u00b7 '+whenTxt(c.at));
+        toast('Could not reach server \u2014 using saved prices');
+      } else {
+        priceLoaded=false;
+        setPStat('err','Tap to retry');
+      }
+      return false;
+    });
+}
+
+function refreshPrices(){
+  if($('pstat').classList.contains('load')) return;
+  loadPrices(true);
+}
+
 function setPStat(cls,txt){ let e=$('pstat'); e.className='pstat '+cls; e.textContent=txt; }
 function getPrice(key){ let v=pricing[key]; return v?Number(v):0; }
 
-function toast(m){ const t=$('toast'); t.textContent=m; t.style.display='block'; setTimeout(()=>t.style.display='none',1200); }
+function toast(m){ const t=$('toast'); t.textContent=m; t.style.display='block'; setTimeout(()=>t.style.display='none',1600); }
 function inr(n){ return '\u20B9'+new Intl.NumberFormat('en-IN',{maximumFractionDigits:0}).format(Math.round(n)); }
 
 function cap(x){ return x.charAt(0).toUpperCase()+x.slice(1); }
@@ -176,7 +244,7 @@ function durDays(){ return DUR_DAYS[$('duration').value]; }
 function durLabel(){ return DUR_LABEL[$('duration').value]; }
 
 function generate(){
-  if(!priceLoaded){ $('preview').textContent='Live prices not loaded yet \u2014 check connection.'; $('preview').dataset.copy=''; loadPrices(); return; }
+  if(!priceLoaded){ $('preview').textContent='Prices not loaded yet \u2014 tap the badge to retry.'; $('preview').dataset.copy=''; loadPrices(true); return; }
 
   const planSel=$('plan').value, plan=planSel.toLowerCase(), planName=PLAN_NAME[planSel];
   const dur=DUR_CODE[$('duration').value];
