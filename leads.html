@@ -30,8 +30,15 @@ h1,h2,h3,.leadName,.statNum,.btn,.brand{ font-family:"Poppins",system-ui,sans-se
 
 .wrap{ position:relative; z-index:1; max-width:880px; margin:0 auto; padding:18px 16px 70px; }
 
-.stats{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:16px; }
-.statCard{ background:white; border-radius:16px; padding:14px 14px; box-shadow:0 4px 14px rgba(20,33,62,0.06); text-align:center; border-left:3px solid var(--line); }
+.stats{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:16px; }
+.statCard{ background:white; border-radius:16px; padding:14px 14px; box-shadow:0 4px 14px rgba(20,33,62,0.06); text-align:center; border-left:3px solid var(--line); cursor:pointer; user-select:none; transition:transform .12s, box-shadow .12s, background .12s; border-top:1.5px solid transparent; border-right:1.5px solid transparent; border-bottom:1.5px solid transparent; }
+.statCard:hover{ transform:translateY(-2px); box-shadow:0 8px 20px rgba(20,33,62,0.10); }
+.statCard:active{ transform:translateY(0); }
+.statCard.on{ background:#f3f6fd; border-top-color:var(--navy); border-right-color:var(--navy); border-bottom-color:var(--navy); }
+.statCard.pend{ border-left-color:#c97a0e; }
+.statCard.pend .statNum{ color:#c97a0e; }
+.statCard.conv{ border-left-color:#6366f1; }
+.statCard.conv .statNum{ color:#6366f1; }
 .statCard.total{ border-left-color:var(--navy); }
 .statCard.booked{ border-left-color:var(--accent); }
 .statCard.warn{ border-left-color:#c97a0e; }
@@ -39,7 +46,11 @@ h1,h2,h3,.leadName,.statNum,.btn,.brand{ font-family:"Poppins",system-ui,sans-se
 .statNum{ font-size:23px; font-weight:800; color:var(--navy); line-height:1; }
 .statCard.booked .statNum{ color:var(--accent); }
 .statLbl{ font-size:11.5px; color:var(--muted); margin-top:6px; font-weight:600; }
-@media(max-width:520px){ .stats{ grid-template-columns:repeat(2,1fr); } }
+@media(max-width:620px){
+  .stats{ grid-template-columns:repeat(6,1fr); }
+  .statCard{ grid-column:span 2; padding:12px 8px; }
+  .statCard:nth-child(n+4){ grid-column:span 3; }
+}
 
 .searchWrap{ position:relative; margin-bottom:12px; }
 .searchWrap svg{ position:absolute; left:15px; top:50%; transform:translateY(-50%); width:18px; height:18px; color:var(--muted); pointer-events:none; }
@@ -67,6 +78,9 @@ h1,h2,h3,.leadName,.statNum,.btn,.brand{ font-family:"Poppins",system-ui,sans-se
 .list{ display:grid; grid-template-columns:1fr; gap:12px; align-items:start; }
 @media(min-width:640px){ .list{ grid-template-columns:1fr 1fr; } }
 .group.open{ grid-column:1 / -1; }
+.group.isPaid{ border-left:4px solid var(--accent); }
+.group.isPend{ border-left:4px solid #e2a04a; }
+.group.updating{ opacity:.6; }
 .group{ background:white; border-radius:18px; box-shadow:0 4px 14px rgba(20,33,62,0.07); overflow:hidden; border:1.5px solid transparent; transition:all .15s; }
 .group.open{ border-color:var(--line); box-shadow:0 8px 20px rgba(20,33,62,0.10); }
 .groupHead{ display:flex; align-items:center; gap:11px; padding:14px 14px; cursor:pointer; user-select:none; }
@@ -88,7 +102,10 @@ h1,h2,h3,.leadName,.statNum,.btn,.brand{ font-family:"Poppins",system-ui,sans-se
 
 .flag{ font-size:10.5px; font-weight:700; padding:4px 10px; border-radius:99px; display:flex; align-items:center; gap:4px; white-space:nowrap; }
 .flag.booked{ background:#fff4e2; color:#c97a0e; }
-.flag.msgd{ background:var(--accent-soft); color:var(--accent); }
+.flag.msgd{ background:#eef1fb; color:var(--navy); }
+.flag.pend{ background:#fff4e2; color:#c97a0e; }
+.flag.paid{ background:var(--accent-soft); color:#0a7d4f; }
+.flag.old{ background:#f1f2f6; color:#7a819c; }
 
 .groupBody{ display:none; padding:0 14px 14px; }
 .group.open .groupBody{ display:block; }
@@ -106,6 +123,7 @@ h1,h2,h3,.leadName,.statNum,.btn,.brand{ font-family:"Poppins",system-ui,sans-se
 .kvRow{ display:flex; gap:8px; }
 .kvRow .k{ color:#9aa2bd; min-width:64px; flex:none; }
 .kvRow .v{ color:var(--ink); font-weight:600; word-break:break-word; }
+.kvRow .v a{ color:var(--navy); }
 .bio{ font-size:12px; color:#9aa2bd; margin-top:6px; }
 
 .state{ text-align:center; padding:60px 20px; color:var(--muted); }
@@ -148,10 +166,11 @@ h1,h2,h3,.leadName,.statNum,.btn,.brand{ font-family:"Poppins",system-ui,sans-se
 <div class="wrap">
 
 <div class="stats">
-<div class="statCard total"><div class="statNum" id="statClients">–</div><div class="statLbl">Open leads</div></div>
-<div class="statCard"><div class="statNum" id="statToday">–</div><div class="statLbl">Today</div></div>
-<div class="statCard warn"><div class="statNum" id="statBooked">–</div><div class="statLbl">Booked, not registered</div></div>
-<div class="statCard booked"><div class="statNum" id="statConverted">–</div><div class="statLbl">Converted</div></div>
+<div class="statCard total" data-act="all" onclick="statClick(this)"><div class="statNum" id="statClients">–</div><div class="statLbl">Open leads</div></div>
+<div class="statCard" data-act="today" onclick="statClick(this)"><div class="statNum" id="statToday">–</div><div class="statLbl">Today</div></div>
+<div class="statCard pend" data-act="pend" onclick="statClick(this)"><div class="statNum" id="statPend">–</div><div class="statLbl">Pay pending</div></div>
+<div class="statCard booked" data-act="paid" onclick="statClick(this)"><div class="statNum" id="statPaid">–</div><div class="statLbl">Paid</div></div>
+<div class="statCard conv" data-act="conv" onclick="statClick(this)"><div class="statNum" id="statConverted">–</div><div class="statLbl">Converted</div></div>
 </div>
 
 <div class="searchWrap">
@@ -164,8 +183,9 @@ h1,h2,h3,.leadName,.statNum,.btn,.brand{ font-family:"Poppins",system-ui,sans-se
 <div class="segment" id="statusSeg">
 <button data-st="new" class="on" onclick="setStatus(this)">New</button>
 <button data-st="msgd" onclick="setStatus(this)">Messaged</button>
+<button data-st="pend" onclick="setStatus(this)">Pay pending</button>
+<button data-st="paid" onclick="setStatus(this)">Paid</button>
 <button data-st="all" onclick="setStatus(this)">All</button>
-<button data-st="booked" onclick="setStatus(this)">Booked</button>
 </div>
 <select class="sortSel" id="sortSel">
 <option value="latest">Latest</option>
@@ -201,7 +221,7 @@ h1,h2,h3,.leadName,.statNum,.btn,.brand{ font-family:"Poppins",system-ui,sans-se
 
 <div class="modal" id="cleanupModal">
 <div class="modalContent">
-<div class="modalHead">✓ Converted Clients Removed</div>
+<div class="modalHead" id="modalHead">✓ Converted Clients Removed</div>
 <div class="modalList" id="cleanupList"></div>
 <div class="modalFoot">
 <button class="btnClose" onclick="closeCleanupModal()">Done</button>
@@ -218,14 +238,21 @@ let ALL = [], FLAGS = {}, STATUS = "new";
 function digKey(p){ var d=(""+(p||"")).replace(/\D/g,""); return d.length>10?d.slice(-10):d; }
 function waDigits(raw){ let d=(""+(raw||"")).replace(/\D/g,''); if(d.length===10) d="91"+d; return d; }
 
-function draftMessage(name){
+function draftMessage(name, fl){
   let greet = name ? ("Hello " + name + ",") : "Hello,";
+  fl = fl || {};
+  if(fl.checkout && !fl.paid){
+    return greet + "\n\n" +
+      "This is Friska Wellness Foods. We saw you started booking your meal plan" + (fl.billNo ? " (Bill #" + fl.billNo + (fl.amount ? ", ₹" + Math.round(Number(fl.amount)) : "") + ")" : "") +
+      " but the payment wasn't completed.\n\n" +
+      "Did something go wrong? You can finish it anytime on our website, or reply here and we'll help you get started. 😊";
+  }
   return greet + "\n\n" +
     "This is Friska Wellness Foods. We noticed you recently explored our meal plans but didn't complete your booking.\n\n" +
     "We'd love to know if there was anything holding you back, or any questions we can help with — we're happy to help you get started. 😊";
 }
 
-let NAME_BY_DIG = {};
+let NAME_BY_DIG = {}, FL_BY_DIG = {};
 
 function markFlag(phone, field){
   if(!API) return;
@@ -266,7 +293,7 @@ function updateFlagUI(key, field){
 function openWA(dig, ev){
   if(ev){ ev.stopPropagation(); ev.preventDefault(); }
   markFlag(dig, "contacted");
-  let enc = encodeURIComponent(draftMessage(NAME_BY_DIG[dig] || ""));
+  let enc = encodeURIComponent(draftMessage(NAME_BY_DIG[dig] || "", FL_BY_DIG[dig]));
   let waUrl = "https://wa.me/" + dig + "?text=" + enc;
   if(/android/i.test(navigator.userAgent)){
     window.location.href = "intent://send?phone=" + dig + "&text=" + enc +
@@ -329,17 +356,55 @@ function groupLeads(rows){
   return groups;
 }
 
+function isPend(fl){ return !!fl.checkout && !fl.paid; }
 function matchStatus(fl){
-  if(STATUS==="all")    return true;
-  if(STATUS==="booked") return !!fl.booked;          // clicked Book Now, still in Sheet1 = never registered
-  if(STATUS==="msgd")   return !!fl.contacted;
-  if(STATUS==="new")    return !fl.contacted && !fl.booked;
+  if(STATUS==="all")  return true;
+  if(STATUS==="paid") return !!fl.paid;
+  if(STATUS==="pend") return isPend(fl);
+  if(STATUS==="msgd") return !!fl.contacted && !fl.paid;
+  if(STATUS==="new")  return !fl.contacted && !fl.booked && !fl.checkout && !fl.paid;
   return true;
 }
-function setStatus(btn){
-  document.querySelectorAll('#statusSeg button').forEach(b=>b.classList.toggle('on', b===btn));
-  STATUS = btn.dataset.st;
+function setStatusKey(st){
+  STATUS = st;
+  document.querySelectorAll('#statusSeg button').forEach(b=>b.classList.toggle('on', b.dataset.st===st));
+}
+function setStatus(btn){ setStatusKey(btn.dataset.st); render(); }
+
+function todayYmd(){ let d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+/* top cards = shortcuts */
+function statClick(card){
+  let act = card.dataset.act;
+  if(act==="conv"){ showConverted(); return; }
+  let f=document.getElementById("fromDate"), t=document.getElementById("toDate");
+  if(act==="today"){ f.value=todayYmd(); t.value=todayYmd(); setStatusKey("all"); }
+  else { f.value=""; t.value=""; setStatusKey(act); }
+  if(act==="all") document.getElementById("search").value="";
   render();
+}
+function syncStatCards(){
+  let f=document.getElementById("fromDate").value, t=document.getElementById("toDate").value, td=todayYmd();
+  let isToday = f===td && t===td, noDates = !f && !t;
+  document.querySelectorAll(".statCard").forEach(c=>{
+    let a=c.dataset.act, on=false;
+    if(a==="today") on = isToday;
+    else if(a==="all") on = noDates && STATUS==="all";
+    else if(a==="pend"||a==="paid") on = noDates && STATUS===a;
+    c.classList.toggle("on", on);
+  });
+}
+function showConverted(){
+  let rows = Object.keys(FLAGS).filter(k=>FLAGS[k].converted)
+    .sort((a,b)=>String(FLAGS[b].convertedAt).localeCompare(String(FLAGS[a].convertedAt)));
+  let html = rows.length ? "<ul class='modalList'>"+rows.map(k=>{
+      let fl=FLAGS[k];
+      return "<li><strong>📞 "+esc(k)+"</strong><br><span class='ph'>Converted "+esc(fl.convertedAt||"")+
+        (fl.paid ? " · Paid ₹"+esc(Math.round(Number(fl.amount)||0))+(fl.billNo?" · Bill #"+esc(fl.billNo):"") : "")+"</span></li>";
+    }).join("")+"</ul>"
+    : "<div class='ph'>No converted clients yet.</div>";
+  document.getElementById("modalHead").textContent = "Converted clients ("+rows.length+")";
+  document.getElementById("cleanupList").innerHTML = html;
+  document.getElementById("cleanupModal").classList.add("show");
 }
 function clearSearch(){ document.getElementById("search").value=""; render(); }
 
@@ -358,9 +423,9 @@ function render(){
   let todaySet = {};
   ALL.forEach(l=>{ if(isToday(l.date)){ let k=(""+(l.phone||"")).replace(/\D/g,'')||("x"+(l.name||"")); todaySet[k]=1; } });
   document.getElementById("statToday").innerText = Object.keys(todaySet).length;
-  /* booked = clicked Book Now AND still sitting in Sheet1 -> never registered */
-  let bookedCount = allGroups.filter(g=> (FLAGS[digKey(g.phone)]||{}).booked ).length;
-  document.getElementById("statBooked").innerText = bookedCount;
+  /* pay pending / paid = website checkout, still in Sheet1 (Remove Converted clears them) */
+  document.getElementById("statPend").innerText = allGroups.filter(g=> isPend(FLAGS[digKey(g.phone)]||{}) ).length;
+  document.getElementById("statPaid").innerText = allGroups.filter(g=> (FLAGS[digKey(g.phone)]||{}).paid ).length;
   /* converted = stamped at cleanup time from Master Client List; survives Sheet1 deletion */
   let convertedCount = Object.keys(FLAGS).filter(k=> FLAGS[k].converted ).length;
   document.getElementById("statConverted").innerText = convertedCount;
@@ -373,6 +438,7 @@ function render(){
   let hasDate = (lo!==null);
   let rows = hasDate ? ALL.filter(l=>{ let dn=dateInt(l.date); return dn!==null && dn>=lo && dn<=hi; }) : ALL;
 
+  syncStatCards();
   let list = groupLeads(rows);
 
   list = list.filter(g=>{
@@ -395,24 +461,29 @@ function render(){
   });
 
   if(!list.length){
-    let msg = q ? "No leads match your search." : (hasDate ? "No leads in this date range." : (STATUS!=="all" ? "No "+STATUS+" leads." : "New leads will appear here."));
+    let lbl = { new:"new", msgd:"messaged", pend:"pay-pending", paid:"paid" }[STATUS] || STATUS;
+    let msg = q ? "No leads match your search." : (hasDate ? "No leads in this date range." : (STATUS!=="all" ? "No "+lbl+" leads." : "New leads will appear here."));
     document.getElementById("content").innerHTML = "<div class='state'><div class='big'>No leads found</div>"+msg+"</div>";
     return;
   }
 
   let html = "<div class='list'>";
-  NAME_BY_DIG = {};
+  NAME_BY_DIG = {}; FL_BY_DIG = {};
   list.forEach(g=>{
     let n = g.subs.length;
     let dig = waDigits(g.phone);
     NAME_BY_DIG[dig] = g.name || "";
     let key = digKey(g.phone), fl = FLAGS[key] || {};
-    let badges = (fl.booked ? "<span class='flag booked'>Booked"+(fl.bookedAt?" · "+esc(fmtDay(fl.bookedAt)):"")+"</span>" : "") +
+    FL_BY_DIG[dig] = fl;
+    let amt = fl.amount ? " ₹"+esc(Math.round(Number(fl.amount)||0)) : "";
+    let badges = (fl.paid ? "<span class='flag paid'>✓ Paid"+amt+(fl.billNo?" · #"+esc(fl.billNo):"")+"</span>"
+                 : isPend(fl) ? "<span class='flag pend'>Pay pending"+amt+(fl.billNo?" · #"+esc(fl.billNo):"")+"</span>" : "") +
+                 (fl.booked && !fl.paid && !fl.checkout ? "<span class='flag old'>Booked"+(fl.bookedAt?" · "+esc(fmtDay(fl.bookedAt)):"")+"</span>" : "") +
                  (fl.contacted ? "<span class='flag msgd'>Messaged</span>" : "");
     let subsHtml = g.subs.map(subCard).join("");
     let callHtml = dig ? "<a class='actIcon call' href='tel:+"+dig+"' onclick='stop(event)'>"+CALL_SVG+"</a>" : "";
     html +=
-      "<div class='group' data-key='"+key+"'>" +
+      "<div class='group"+(fl.paid?" isPaid":(isPend(fl)?" isPend":""))+"' data-key='"+key+"'>" +
         "<div class='groupHead' onclick='toggleCard(this)'>" +
           "<div class='gLeft'>" +
             "<div class='leadName'>"+esc(g.name||"Unknown")+"</div>" +
@@ -438,19 +509,30 @@ function render(){
 function subCard(l){
   let chips = "";
   if(l.price)       chips += "<span class='chip price'>&#8377;"+esc(l.price)+"</span>";
-  if(l.recommended) chips += "<span class='chip rec'>&#9733; "+esc(l.recommended)+"</span>";
-  if(l.addons)      chips += "<span class='chip sea'>&#129424; "+esc(l.addons)+"</span>";
+  if(Number(l.seafoodQty)>0) chips += "<span class='chip sea'>&#129424; Seafood ×"+esc(l.seafoodQty)+"</span>";
+  if(l.location2) chips += "<span class='chip rec'>2 locations</span>";
 
+  let link = (url, txt) => url ? "<a href='"+esc(url)+"' target='_blank' onclick='stop(event)'>"+esc(txt)+"</a>" : esc(txt);
+  let two = !!l.location2;
+  let n1 = two ? (l.locName1||"Location 1") : "Location", n2 = l.locName2||"Location 2";
   let rows = "";
-  rows += kvRow("Meals", l.meals);
-  rows += kvRow("Slots", l.slots);
-  if(l.location){ rows += kvRow("Location", l.mapsLink ? "<a href='"+esc(l.mapsLink)+"' target='_blank'>"+esc(l.location)+"</a>" : esc(l.location)); }
+  rows += kvRow("Meals", esc(l.meals||""));
+  rows += kvRow("Slots", esc(l.slots||""));
+  if(l.location || l.flat){
+    rows += kvRow(esc(n1), [l.flat ? esc(l.flat) : "", l.location ? link(l.mapsLink, l.location) : ""].filter(Boolean).join(" · ")
+                  + (two && l.distance ? " <span style='color:var(--muted)'>("+esc(l.distance)+" km)</span>" : ""));
+  }
+  if(two){
+    rows += kvRow(esc(n2), [l.flat2 ? esc(l.flat2) : "", link(l.mapsLink2, l.location2)].filter(Boolean).join(" · ")
+                  + (l.distance2 ? " <span style='color:var(--muted)'>("+esc(l.distance2)+" km)</span>" : ""));
+    if(l.splitDetail) rows += kvRow("Split", esc((l.splitMode?l.splitMode+": ":"")+l.splitDetail));
+  }
 
   let bio = [];
   if(l.age)    bio.push("Age "+esc(l.age));
   if(l.height) bio.push(esc(l.height));
   if(l.weight) bio.push(esc(l.weight)+"kg");
-  if(l.distance!=="" && l.distance!=null) bio.push(esc(l.distance)+" km");
+  if(!two && l.distance!=="" && l.distance!=null) bio.push(esc(l.distance)+" km");
 
   let planLine = [l.plan, l.duration].filter(Boolean).map(esc).join(" &middot; ") || "Submission";
 
@@ -474,7 +556,7 @@ document.getElementById("sortSel").addEventListener("change", render);
 document.getElementById("fromDate").addEventListener("change", render);
 document.getElementById("toDate").addEventListener("change", render);
 
-function closeCleanupModal(){ document.getElementById("cleanupModal").classList.remove("show"); loadLeads(); }
+function closeCleanupModal(){ document.getElementById("cleanupModal").classList.remove("show"); document.getElementById("modalHead").textContent="✓ Converted Clients Removed"; loadLeads(); }
 
 async function removeConvertedClients(){
   if(!API){ showToast("API_URL not configured", "error"); return; }
